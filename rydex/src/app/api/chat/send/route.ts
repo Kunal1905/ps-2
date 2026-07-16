@@ -4,18 +4,31 @@ import ChatMessage from "@/models/chatMessage.model";
 
 export async function POST(req:Request){
 
- await connectDb()
+ try {
 
- const {rideId,text,sender}=await req.json()
+  await connectDb()
 
- const msg=await ChatMessage.create({
-  rideId,
-  text,
-  sender
- })
+  const {rideId,text,sender}=await req.json()
 
- return NextResponse.json({
-  success:true,
-  message:msg
- })
+  const msg=await ChatMessage.create({
+   rideId,
+   text,
+   sender
+  })
+
+  return NextResponse.json({
+   success:true,
+   message:msg
+  })
+
+ } catch (error) {
+
+  console.error("Chat send failed:", error);
+
+  return NextResponse.json(
+   { success:false, message:"Failed to send message" },
+   { status:500 }
+  )
+
+ }
 }
