@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
+import connectDb from "@/lib/db";
+import User from "@/models/user.model";
 import crypto from "crypto";
 
 function generateToken04(
@@ -40,36 +42,62 @@ function generateToken04(
 }
 
 export async function POST(req: Request) {
-  const session = await auth();
+  try {
+    const session = await auth();
 
-  if (!session?.user?.id) {
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        { message: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    const { roomId } = await req.json();
+
+    if (!roomId) {
+      return NextResponse.json(
+        { message: "RoomId missing" },
+        { status: 400 }
+      );
+    }
+
+    /* ---------- OWNERSHIP CHECK ----------
+       A caller may join a video-KYC room only if they're an admin,
+       or if it's their own active KYC room. */
+    if (session.user.role !== "admin") {
+      await connectDb();
+
+      const vendor = await User.findById(session.user.id).select(
+        "videoKycRoomId"
+      );
+
+      if (!vendor || vendor.videoKycRoomId !== roomId) {
+        return NextResponse.json(
+          { message: "Forbidden" },
+          { status: 403 }
+        );
+      }
+    }
+
+    const appID = Number(process.env.ZEGO_APP_ID);
+    const serverSecret = process.env.ZEGO_SERVER_SECRET!;
+
+    const token = generateToken04(
+      appID,
+      session.user.id,
+      serverSecret,
+      3600
+    );
+
+    return NextResponse.json({
+      token,
+      appID,
+    });
+  } catch (error) {
+    console.error("Zego token generation failed:", error);
     return NextResponse.json(
-      { message: "Unauthorized" },
-      { status: 401 }
+      { message: "Failed to generate token" },
+      { status: 500 }
     );
   }
-
-  const { roomId } = await req.json();
-
-  const appID = Number(process.env.ZEGO_APP_ID);
-  const serverSecret = process.env.ZEGO_SERVER_SECRET!;
-
-  if (!roomId) {
-    return NextResponse.json(
-      { message: "RoomId missing" },
-      { status: 400 }
-    );
-  }
-
-  const token = generateToken04(
-    appID,
-    session.user.id,
-    serverSecret,
-    3600
-  );
-
-  return NextResponse.json({
-    token,
-    appID,
-  });
 }
