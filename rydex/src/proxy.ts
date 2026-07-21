@@ -41,17 +41,23 @@ export async function proxy(req: NextRequest) {
 
   const role = session.user?.role;
 
+  const isApi = pathname.startsWith("/api");
+
+  const denyPage = () => NextResponse.redirect(new URL("/", req.url));
+  const denyApi = () =>
+    NextResponse.json({ message: "Forbidden" }, { status: 403 });
+
   /* ================= ROLE BASED ================= */
 
   /* ----- ADMIN ----- */
-  if (pathname.startsWith("/admin")) {
+  if (pathname.startsWith("/admin") || pathname.startsWith("/api/admin")) {
     if (role !== "admin") {
-      return NextResponse.redirect(new URL("/", req.url));
+      return isApi ? denyApi() : denyPage();
     }
   }
 
   /* ----- PARTNER / VENDOR ----- */
-  if (pathname.startsWith("/partner")) {
+  if (pathname.startsWith("/partner") || pathname.startsWith("/api/partner")) {
     // ✅ Allow vendor onboarding start for any logged-in user
     if (pathname === VENDOR_ONBOARDING_START) {
       return NextResponse.next();
@@ -59,7 +65,7 @@ export async function proxy(req: NextRequest) {
 
     // ❌ Rest partner routes only for vendors
     if (role !== "vendor") {
-      return NextResponse.redirect(new URL("/", req.url));
+      return isApi ? denyApi() : denyPage();
     }
   }
 
