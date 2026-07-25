@@ -1,5 +1,15 @@
 import mongoose from "mongoose";
 
+// Side-effect imports: guarantee every model is registered with this
+// mongoose instance before any route calls .populate(), regardless of
+// which specific model files that route happens to import itself.
+import "@/models/user.model";
+import "@/models/booking.model";
+import "@/models/vehicle.model";
+import "@/models/vehicleDocument.model";
+import "@/models/chatMessage.model";
+import "@/models/partnerBank.model";
+
 const mongodbUrl=process.env.MONGODB_URL
 
 if(!mongodbUrl){
